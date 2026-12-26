@@ -1,0 +1,6 @@
+deal_tracker.db
+api_key.txt
+__pycache__/
+*.pyc
+.env
+.DS_Store

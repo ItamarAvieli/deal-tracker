@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Deal Tracker</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header>
+  <h1>🏡 Deal Tracker</h1>
+  <nav>
+    <button class="active" data-tab="view-properties">Properties</button>
+    <button data-tab="view-people">People</button>
+    <button data-tab="view-steps">Next Steps</button>
+  </nav>
+</header>
+
+<main>
+
+  <!-- ── Properties ──────────────────────────────────────────────── -->
+  <div id="view-properties" class="view active">
+    <div class="view-header">
+      <h2>Properties</h2>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost" id="import-url-btn">⚡ Import from Listing</button>
+        <button class="btn btn-primary" id="add-property-btn">+ Add Property</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Address</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th>Deal</th>
+            <th>Asking</th>
+            <th>Total Cost</th>
+            <th>Acreage</th>
+            <th>Zoning</th>
+            <th>Water</th>
+            <th>Sewer</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="prop-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── People ──────────────────────────────────────────────────── -->
+  <div id="view-people" class="view">
+    <div class="view-header">
+      <h2>People</h2>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost" id="merge-duplicates-btn">⟳ Merge Duplicates</button>
+        <button class="btn btn-primary" id="add-person-btn">+ Add Person</button>
+      </div>
+    </div>
+    <div class="people-grid" id="people-grid"></div>
+  </div>
+
+  <!-- ── Next Steps ──────────────────────────────────────────────── -->
+  <div id="view-steps" class="view">
+    <div class="view-header">
+      <h2>Next Steps</h2>
+      <button class="btn btn-primary" id="add-step-btn">+ Add Step</button>
+    </div>
+    <div id="steps-container"></div>
+  </div>
+
+</main>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     IMPORT MODAL
+══════════════════════════════════════════════════════════════════ -->
+<div class="modal-backdrop" id="import-modal">
+  <div class="modal" style="max-width:580px;">
+    <div class="modal-header">
+      <h3>Import Listing</h3>
+      <button class="modal-close" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+      <div id="import-input-section">
+        <div class="form-group">
+          <label for="import-text-input">Paste listing text, description, or broker email</label>
+          <textarea id="import-text-input" rows="10" placeholder="Go to the Zillow/Redfin listing → Cmd+A to select all → Cmd+C to copy → paste here"></textarea>
+        </div>
+        <div id="import-error" class="import-error" style="display:none;"></div>
+      </div>
+      <div id="import-approval-section" style="display:none;">
+        <p class="import-hint">Check the fields you want to import, then click <strong>Open in Form</strong>.</p>
+        <div id="import-fields-list"></div>
+        <div id="import-broker-section" style="display:none;">
+          <div class="import-section-label">Broker Found</div>
+          <div id="import-broker-row"></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="import-cancel-btn">Cancel</button>
+      <div id="import-fetch-wrap">
+        <button class="btn btn-primary" id="import-fetch-btn">
+          <span id="import-fetch-label">Extract Fields</span>
+          <span id="import-spinner" style="display:none;">Extracting…</span>
+        </button>
+      </div>
+      <div id="import-apply-wrap" style="display:none;">
+        <button class="btn btn-ghost" id="import-back-btn">← Back</button>
+        <button class="btn btn-primary" id="import-apply-btn">Open in Form →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     PROPERTY DETAIL MODAL
+══════════════════════════════════════════════════════════════════ -->
+<div class="modal-backdrop" id="detail-modal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <div style="flex:1;min-width:0;">
+        <h3 id="dm-address" style="font-size:17px;"></h3>
+        <div id="dm-badges" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:flex-start;flex-shrink:0;margin-left:12px;">
+        <button class="btn btn-primary btn-sm" id="dm-edit-btn">Edit</button>
+        <button class="modal-close">×</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="detail-grid" id="dm-grid"></div>
+      <div id="dm-rubric-section" class="detail-section" style="display:none;">
+        <div class="detail-section-label">Deal Scorecard</div>
+        <div id="dm-rubric"></div>
+      </div>
+      <div id="dm-notes-section" class="detail-section" style="display:none;margin-top:16px;">
+        <div class="detail-section-label">Notes</div>
+        <div id="dm-notes" class="detail-notes"></div>
+      </div>
+      <div id="dm-listing-section" style="display:none;margin-top:14px;">
+        <a id="dm-listing-link" target="_blank" class="btn btn-ghost btn-sm">View Listing ↗</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     PROPERTY EDIT MODAL
+══════════════════════════════════════════════════════════════════ -->
+<div class="modal-backdrop" id="property-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add Property</h3>
+      <button class="modal-close" aria-label="Close">×</button>
+    </div>
+    <form id="property-form">
+      <input type="hidden" id="pm-id">
+      <div class="modal-body">
+
+        <div class="form-group">
+          <label for="pm-address">Address *</label>
+          <input id="pm-address" type="text" placeholder="123 Main St, Woodstock, NY" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="pm-property_type">Type</label>
+            <select id="pm-property_type">
+              <option value="house">House</option>
+              <option value="land">Land</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="pm-status">Status</label>
+            <select id="pm-status">
+              <option value="active">Active</option>
+              <option value="passed">Passed</option>
+              <option value="under_contract">Under Contract</option>
+              <option value="closed">Closed</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="pm-asking_price">Asking Price</label>
+            <div class="currency-wrap"><span>$</span>
+              <input id="pm-asking_price" type="number" min="0" step="1000" placeholder="350000">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="pm-est_rehab_cost">Est. Rehab Cost</label>
+            <div class="currency-wrap"><span>$</span>
+              <input id="pm-est_rehab_cost" type="number" min="0" step="1000" placeholder="80000">
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="pm-acreage">Acreage</label>
+            <input id="pm-acreage" type="number" min="0" step="0.1" placeholder="2.5">
+          </div>
+          <div class="form-group">
+            <label for="pm-proj_airbnb_revenue">Proj. Airbnb Revenue / mo</label>
+            <div class="currency-wrap"><span>$</span>
+              <input id="pm-proj_airbnb_revenue" type="number" min="0" step="100" placeholder="4000">
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="pm-zoning">Zoning</label>
+            <input id="pm-zoning" type="text" placeholder="Agricultural A-1">
+          </div>
+          <div class="form-group">
+            <label for="pm-distance_from_nyc">Distance from NYC</label>
+            <input id="pm-distance_from_nyc" type="text" placeholder="2h 15min / 120 mi">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="pm-water_source">Water Source</label>
+            <select id="pm-water_source">
+              <option value="unknown">Unknown</option>
+              <option value="well">Well</option>
+              <option value="municipal">Municipal</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="pm-sewer_type">Sewer</label>
+            <select id="pm-sewer_type">
+              <option value="unknown">Unknown</option>
+              <option value="septic">Septic</option>
+              <option value="connected">Connected</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="pm-deal_score">Deal Score</label>
+            <select id="pm-deal_score">
+              <option value="neutral">Neutral</option>
+              <option value="solid">Solid ✓</option>
+              <option value="bad">Bad ✗</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="pm-listing_url">Listing URL</label>
+            <input id="pm-listing_url" type="url" placeholder="https://zillow.com/...">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="pm-notes">Notes &amp; Deal Analysis</label>
+          <textarea id="pm-notes" placeholder="Septic condition, zoning notes, why it's a good or bad deal…"></textarea>
+        </div>
+
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button type="button" class="btn btn-danger" id="pm-delete-btn" style="display:none;">Delete Property</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-ghost modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Property</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     PERSON MODAL
+══════════════════════════════════════════════════════════════════ -->
+<div class="modal-backdrop" id="person-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add Person</h3>
+      <button class="modal-close" aria-label="Close">×</button>
+    </div>
+    <form id="person-form">
+      <input type="hidden" id="ppm-id">
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="ppm-name">Name *</label>
+            <input id="ppm-name" type="text" placeholder="Jane Smith" required>
+          </div>
+          <div class="form-group">
+            <label for="ppm-role">Role</label>
+            <select id="ppm-role">
+              <option value="broker">Broker</option>
+              <option value="agent">Agent</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="ppm-brokerage">Brokerage</label>
+          <input id="ppm-brokerage" type="text" placeholder="Catskill Properties LLC">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="ppm-phone">Phone</label>
+            <input id="ppm-phone" type="tel" placeholder="(845) 555-0100">
+          </div>
+          <div class="form-group">
+            <label for="ppm-email">Email</label>
+            <input id="ppm-email" type="email" placeholder="jane@example.com">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="ppm-notes">Notes</label>
+          <textarea id="ppm-notes" placeholder="Specializes in land parcels…"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Associated Properties</label>
+          <div id="ppm-properties"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost modal-close">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Person</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     STEP MODAL
+══════════════════════════════════════════════════════════════════ -->
+<div class="modal-backdrop" id="step-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add Step</h3>
+      <button class="modal-close" aria-label="Close">×</button>
+    </div>
+    <form id="step-form">
+      <input type="hidden" id="sm-id">
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="sm-title">Task *</label>
+          <input id="sm-title" type="text" placeholder="Call broker about septic inspection" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="sm-property_id">Property</label>
+            <select id="sm-property_id">
+              <option value="">— No property —</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sm-due_date">Due Date</label>
+            <input id="sm-due_date" type="date">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="sm-notes">Notes</label>
+          <textarea id="sm-notes" placeholder="Any additional context…"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost modal-close">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Step</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
